@@ -1,30 +1,29 @@
-# LightX VPN
+# LightX VPN — Native Android rebuild
 
-Android VPN client with a Persian-first interface and the sing-box engine.
+This branch starts the Native Android rebuild of LightX VPN.
 
-## Subscription pipeline
+## Architecture
 
-- Requests PasarGuard-compatible sing-box output with the documented `SFA/1.0` client identifier. This avoids a generic User-Agent containing `v2ray`, which can cause PasarGuard rules to return Xray JSON instead.
-- Downloads remote HTTP/HTTPS subscriptions.
-- Parses supported sing-box JSON, Clash YAML and Base64-encoded share-link lists through the sing-box integration.
-- Supports the current parser's VLESS, VMess, Trojan, Shadowsocks, Hysteria, Hysteria2, TUIC and other sing-box outbound types, subject to the bundled core's capabilities.
-- Reads standard `subscription-userinfo`, `profile-title`, `content-disposition`, `profile-update-interval` and support headers.
-- Reads PasarGuard metadata comment lines when a panel places metadata in the subscription body.
-- For PasarGuard-style `/sub/{token}` URLs, optionally reads `/info` when standard quota or expiry headers are incomplete.
-- Validates the parsed configuration and records skipped unsupported outbounds with reasons.
-- Writes the active sing-box configuration atomically to the app's private storage.
-- Keeps the subscription URL, manual server selection and usage metadata locally for refresh and display.
+- Native Android application (Kotlin + Jetpack Compose) based on the maintained upstream Android client [2dust/v2rayNG](https://github.com/2dust/v2rayNG).
+- Xray Android library is retrieved from the release matching the pinned AndroidLibXrayLite submodule.
+- The upstream hev-socks5-tunnel submodule supplies the TUN helper.
+- LightX branding is applied by `scripts/brand-upstream.sh`. The upstream Kotlin namespace is kept intact for compatibility while the installed application ID becomes `com.lightspeed.lightx`.
 
-## Current limitations
+## Build
 
-- Full Xray-core JSON conversion is not implemented yet. For PasarGuard, LightX requests sing-box output by default. A provider that only serves Xray JSON will receive a clear import error until the converter is added.
-- Provider-specific endpoints are optional; if a PasarGuard `/info` request is unavailable, the app continues using the standard subscription headers.
-- Automatic server selection depends on the subscription including a usable `urltest` group. Manual selection is available for selectable groups.
+Push to `native-rebuild` or run **Build LightX Native Android** manually from GitHub Actions. The workflow checks out a pinned upstream commit, initializes its submodules, applies the LightX package/app-label changes, builds the native helpers and Xray AAR, and produces an APK artifact.
 
-## Build and verification
+## Planned LightX work
 
-GitHub Actions generates the Android project, sets the plugin-required Android minimum SDK, resolves packages, runs static analysis and unit tests, then builds a release APK.
+1. Replace the upstream home screen with the LightX black / blue / gold design.
+2. Keep the upstream VPN service and protocol parsers; do not reimplement transport/security primitives.
+3. Add a subscription dashboard for upload, download, quota, remaining traffic, expiry and account status.
+4. Harden subscription import/update for PasarGuard and common V2Ray subscription encodings.
+5. Add manual/automatic server selection, batch latency tests and safe background refresh.
+6. Add regression tests and device-level VPN connection checks before calling a release stable.
 
-## Licensing
+## Upstream and licensing
 
-The current `flutter_sing_box` integration and sing-box core are GPL-3.0 family components. Before distributing LightX binaries, review and satisfy the corresponding source-code, license-notice and upstream naming requirements. This repository is public; do not treat the current build as a proprietary closed-source distribution.
+The Android client is derived from [2dust/v2rayNG](https://github.com/2dust/v2rayNG), licensed under GPL-3.0. Its Xray and TUN components are separate upstream projects with their own notices and terms. Preserve all upstream copyright/license notices and publish the complete corresponding source, including LightX modifications, whenever distributing binaries as required by the applicable licenses.
+
+Pinned v2rayNG source commit: `8633817184b866300884336bdbcd065d1135ccd4`.
