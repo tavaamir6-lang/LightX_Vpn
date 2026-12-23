@@ -46,6 +46,17 @@ if output_count != 1:
 
 gradle.write_text(text, encoding="utf-8")
 
+# Keep only the default English resources and Persian translations.
+# Other locale folders are removed from the CI checkout to avoid shipping unused languages.
+import shutil
+for locale_dir in strings_dir.glob("values-*"):
+    if not locale_dir.is_dir():
+        continue
+    if re.fullmatch(r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\\+[A-Za-z0-9+]+)", locale_dir.name):
+        locale = locale_dir.name.removeprefix("values-")
+        if locale not in ("fa", "en"):
+            shutil.rmtree(locale_dir)
+
 default_strings = strings_dir / "values" / "strings.xml"
 if not default_strings.is_file():
     raise SystemExit("Upstream default strings.xml not found.")
