@@ -50,7 +50,7 @@ gradle.write_text(text, encoding="utf-8")
 # Android resource qualifiers such as values-night and values-v31.
 import shutil
 locale_pattern = re.compile(
-    r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\\+[A-Za-z0-9+]+)$"
+    r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\+[A-Za-z0-9+]+)$"
 )
 for locale_dir in strings_dir.glob("values-*"):
     if not locale_dir.is_dir() or not locale_pattern.fullmatch(locale_dir.name):
