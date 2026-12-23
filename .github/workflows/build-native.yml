@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - native-rebuild
+    paths:
+      - '.github/workflows/build-native.yml'
+      - 'scripts/**'
+      - 'README.md'
+      - 'LICENSE-GPL-3.0'
   workflow_dispatch:
 
 permissions:
