@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_sing_box: 4.2.2
+  flutter_sing_box: 4.2.3
   shared_preferences: ^2.5.3
   http: ^1.6.0
   intl: ^0.20.3
