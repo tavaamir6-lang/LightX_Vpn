@@ -27,6 +27,19 @@ jobs:
           cache: true
       - name: Generate Android project
         run: flutter create --platforms=android --org com.lightspeed.lightx .
+      - name: Set Android minimum SDK
+        shell: bash
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
+            grep -q 'minSdk = 26' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' android/app/build.gradle
+            grep -q 'minSdkVersion 26' android/app/build.gradle
+          else
+            echo "Android app Gradle file not found" >&2
+            exit 1
+          fi
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
