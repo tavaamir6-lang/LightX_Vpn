@@ -21,6 +21,9 @@ jobs:
       - name: Checkout LightX build scripts
         uses: actions/checkout@v4
 
+      - name: Validate LightX branding script
+        run: bash -n scripts/brand-upstream.sh
+
       - name: Fetch pinned v2rayNG source and submodules
         run: |
           git clone --filter=blob:none "$UPSTREAM_REPOSITORY" upstream
