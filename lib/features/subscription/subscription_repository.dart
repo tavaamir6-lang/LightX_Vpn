@@ -24,10 +24,29 @@ class SubscriptionSnapshot {
   final UserInfo? userInfo;
   final List<SkippedOutbound> skippedOutbounds;
 
+  factory SubscriptionSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawInfo = json['userInfo'];
+    final rawSkipped = json['skippedOutbounds'];
+    return SubscriptionSnapshot(
+      url: json['url'] as String? ?? '',
+      name: json['name'] as String? ?? 'اشتراک LightX',
+      nodeCount: (json['nodeCount'] as num?)?.toInt() ?? 0,
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? DateTime.now(),
+      userInfo: rawInfo is Map<String, dynamic> ? UserInfo.fromJson(rawInfo) : null,
+      skippedOutbounds: rawSkipped is List
+          ? rawSkipped.whereType<Map>().map((item) => SkippedOutbound(
+                tag: item['tag']?.toString() ?? '',
+                type: item['type']?.toString() ?? '',
+                reason: item['reason']?.toString() ?? '',
+              )).toList(growable: false)
+          : const [],
+    );
+  }
+
   int get usedBytes => (userInfo?.upload ?? 0) + (userInfo?.download ?? 0);
   int? get remainingBytes {
     final total = userInfo?.total;
-    return total == null ? null : (total - usedBytes).clamp(0, total);
+    return total == null ? null : (total - usedBytes).clamp(0, total).toInt();
   }
 
   DateTime? get expiresAt {
