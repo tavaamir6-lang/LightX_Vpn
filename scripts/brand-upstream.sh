@@ -46,16 +46,19 @@ if output_count != 1:
 
 gradle.write_text(text, encoding="utf-8")
 
-# Keep only the default English resources and Persian translations.
-# Other locale folders are removed from the CI checkout to avoid shipping unused languages.
+# Keep only Persian and English locale resources. Preserve non-locale
+# Android resource qualifiers such as values-night and values-v31.
 import shutil
+locale_pattern = re.compile(
+    r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\\+[A-Za-z0-9+]+)$"
+)
 for locale_dir in strings_dir.glob("values-*"):
-    if not locale_dir.is_dir():
+    if not locale_dir.is_dir() or not locale_pattern.fullmatch(locale_dir.name):
         continue
-    if re.fullmatch(r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\\+[A-Za-z0-9+]+)", locale_dir.name):
-        locale = locale_dir.name.removeprefix("values-")
-        if locale not in ("fa", "en"):
-            shutil.rmtree(locale_dir)
+    locale = locale_dir.name.removeprefix("values-")
+    if not (locale == "fa" or locale.startswith(("fa-r", "fa+"))
+            or locale == "en" or locale.startswith(("en-r", "en+"))):
+        shutil.rmtree(locale_dir)
 
 default_strings = strings_dir / "values" / "strings.xml"
 if not default_strings.is_file():
