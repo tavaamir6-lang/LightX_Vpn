@@ -37,13 +37,50 @@ void main() {
     });
   });
 
+  group('SubscriptionMetadata.parseBodyMetadata', () {
+    test('reads PasarGuard metadata comment lines', () {
+      final headers = SubscriptionMetadata.parseBodyMetadata(
+        '#profile-title: LightX%20Premium\n'
+        '#subscription-userinfo: upload=10; download=90; total=1000; expire=1900000000\n'
+        '#profile-update-interval: 12\n'
+        'vless://node.example:443',
+      );
+
+      expect(headers['profile-title'], 'LightX%20Premium');
+      expect(headers['profile-update-interval'], '12');
+      expect(
+        SubscriptionMetadata.parseUserInfo(headers)?.download,
+        90,
+      );
+    });
+
+    test('reads metadata comments wrapped in Base64', () {
+      final body = base64.encode(utf8.encode(
+        '#subscription-userinfo: upload=1; download=2; total=3; expire=1900000000\n'
+        'vless://node.example:443',
+      ));
+      final headers = SubscriptionMetadata.parseBodyMetadata(body);
+      expect(SubscriptionMetadata.parseUserInfo(headers)?.total, 3);
+    });
+  });
+
   group('SubscriptionMetadata.profileName', () {
-    test('decodes base64 profile-title', () {
+    test('decodes Base64 profile-title', () {
       final title = base64.encode(utf8.encode('LightX Premium'));
       expect(
         SubscriptionMetadata.profileName(
           Uri.parse('https://example.com/sub'),
           {'profile-title': 'base64:$title'},
+        ),
+        'LightX Premium',
+      );
+    });
+
+    test('decodes URL-encoded profile-title', () {
+      expect(
+        SubscriptionMetadata.profileName(
+          Uri.parse('https://example.com/sub'),
+          {'profile-title': 'LightX%20Premium'},
         ),
         'LightX Premium',
       );
@@ -68,5 +105,49 @@ void main() {
         'panel.example.org',
       );
     });
+  });
+
+  group('SubscriptionMetadata.parsePasarGuardInfo', () {
+    test('maps PasarGuard traffic, quota, expiry and status', () {
+      final info = SubscriptionMetadata.parsePasarGuardInfo({
+        'used_traffic': 1200,
+        'data_limit': 5000,
+        'expire': '2030-01-01T00:00:00+00:00',
+        'status': 'active',
+      });
+
+      expect(info?.status, 'active');
+      expect(info?.userInfo?.upload, 0);
+      expect(info?.userInfo?.download, 1200);
+      expect(info?.userInfo?.total, 5000);
+      expect(info?.userInfo?.expire, DateTime.utc(2030).millisecondsSinceEpoch ~/ 1000);
+    });
+
+    test('supports unlimited quota and no expiry', () {
+      final info = SubscriptionMetadata.parsePasarGuardInfo({
+        'used_traffic': 200,
+        'data_limit': 0,
+        'expire': null,
+        'status': 'active',
+      });
+
+      expect(info?.userInfo?.total, 0);
+      expect(info?.userInfo?.expire, isNull);
+    });
+  });
+
+  test('builds the PasarGuard info endpoint from a subscription URL', () {
+    expect(
+      SubscriptionMetadata.infoUri(Uri.parse('https://panel.example/sub/token?format=sing_box')).toString(),
+      'https://panel.example/sub/token/info',
+    );
+    expect(
+      SubscriptionMetadata.isPasarGuardSubscription(Uri.parse('https://panel.example/sub/token')),
+      isTrue,
+    );
+    expect(
+      SubscriptionMetadata.isPasarGuardSubscription(Uri.parse('https://example.org/subscribe/token')),
+      isFalse,
+    );
   });
 }
