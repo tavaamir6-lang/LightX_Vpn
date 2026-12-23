@@ -2,8 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter_sing_box/flutter_sing_box.dart';
 
-/// Parses standard subscription response headers without making assumptions
-/// about provider-specific endpoints.
+class PasarGuardInfo {
+  const PasarGuardInfo({required this.userInfo, this.status});
+
+  final UserInfo? userInfo;
+  final String? status;
+}
+
+/// Parses standard subscription response headers and PasarGuard metadata.
 class SubscriptionMetadata {
   const SubscriptionMetadata._();
 
@@ -16,6 +22,44 @@ class SubscriptionMetadata {
       if (value != null) return value.toString();
     }
     return null;
+  }
+
+  /// Some PasarGuard deployments place metadata in comment lines in the body
+  /// instead of HTTP headers. Base64 link lists may wrap those comments too.
+  static Map<String, dynamic> parseBodyMetadata(dynamic body) {
+    if (body is! String || body.trim().isEmpty) return const {};
+    final candidates = <String>[body.trim()];
+    final compact = body.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      final decoded = utf8.decode(base64.decode(base64.normalize(compact)));
+      if (decoded.isNotEmpty) candidates.add(decoded);
+    } catch (_) {
+      try {
+        final decoded = utf8.decode(base64Url.decode(base64.normalize(compact)));
+        if (decoded.isNotEmpty) candidates.add(decoded);
+      } catch (_) {}
+    }
+
+    const supported = {
+      'subscription-userinfo',
+      'profile-title',
+      'profile-update-interval',
+      'profile-web-page-url',
+      'support-url',
+      'announce',
+      'announce-url',
+    };
+    final result = <String, dynamic>{};
+    for (final candidate in candidates) {
+      for (final line in const LineSplitter().convert(candidate)) {
+        final match = RegExp(r'^\s*#\s*([a-z0-9-]+)\s*:\s*(.*?)\s*$', caseSensitive: false)
+            .firstMatch(line);
+        if (match == null) continue;
+        final key = match.group(1)!.toLowerCase();
+        if (supported.contains(key)) result[key] = match.group(2) ?? '';
+      }
+    }
+    return result;
   }
 
   static UserInfo? parseUserInfo(Map<String, dynamic> headers) {
@@ -41,14 +85,55 @@ class SubscriptionMetadata {
     );
   }
 
+  static PasarGuardInfo? parsePasarGuardInfo(dynamic body) {
+    if (body is! Map) return null;
+    final used = (body['used_traffic'] as num?)?.toInt();
+    final total = (body['data_limit'] as num?)?.toInt();
+    final rawExpire = body['expire'];
+    int? expire;
+    if (rawExpire is num) {
+      expire = rawExpire.toInt();
+    } else if (rawExpire is String && rawExpire.isNotEmpty) {
+      expire = DateTime.tryParse(rawExpire)?.millisecondsSinceEpoch ~/ 1000;
+    }
+
+    final userInfo = (used != null || total != null || expire != null)
+        ? UserInfo(upload: 0, download: used, total: total, expire: expire)
+        : null;
+    return PasarGuardInfo(
+      userInfo: userInfo,
+      status: body['status']?.toString(),
+    );
+  }
+
+  static bool isPasarGuardSubscription(Uri link) {
+    final segments = link.pathSegments;
+    return segments.length >= 2 && segments.first.toLowerCase() == 'sub';
+  }
+
+  static Uri infoUri(Uri link) {
+    final basePath = link.path.endsWith('/')
+        ? link.path.substring(0, link.path.length - 1)
+        : link.path;
+    return link.replace(path: '$basePath/info', query: null, fragment: null);
+  }
+
   static String profileName(Uri link, Map<String, dynamic> headers) {
     final title = headerValue(headers, 'profile-title');
-    if (title != null && title.startsWith('base64:')) {
+    if (title != null && title.isNotEmpty) {
+      if (title.startsWith('base64:')) {
+        try {
+          final decoded = utf8.decode(base64.decode(title.substring(7)));
+          if (decoded.trim().isNotEmpty) return decoded.trim();
+        } catch (_) {
+          // Fall through to URL decoding.
+        }
+      }
       try {
-        final decoded = utf8.decode(base64.decode(title.substring(7)));
+        final decoded = Uri.decodeComponent(title);
         if (decoded.trim().isNotEmpty) return decoded.trim();
       } catch (_) {
-        // Fall through to Content-Disposition and finally the host name.
+        if (title.trim().isNotEmpty) return title.trim();
       }
     }
 
@@ -61,9 +146,7 @@ class SubscriptionMetadata {
         try {
           final decoded = Uri.decodeComponent(encodedName);
           if (decoded.trim().isNotEmpty) return decoded.trim();
-        } catch (_) {
-          // Fall through to the host name.
-        }
+        } catch (_) {}
       }
       final plainName = RegExp(r'filename="?([^";]+)"?', caseSensitive: false)
           .firstMatch(disposition)
