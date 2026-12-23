@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_sing_box/flutter_sing_box.dart';
@@ -323,10 +324,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  int _safeInt(int Function() read) {
-    try { return read(); } catch (_) { return 0; }
-  }
-
   String _bytes(int value) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     var amount = value.toDouble();
@@ -391,7 +388,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           TextField(
             controller: _urlController,
             keyboardType: TextInputType.url,
-            textDirection: TextDirection.ltr,
+            textDirection: ui.TextDirection.ltr,
             decoration: const InputDecoration(
               labelText: 'لینک اشتراک',
               hintText: 'https://...',
