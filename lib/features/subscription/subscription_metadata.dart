@@ -116,7 +116,7 @@ class SubscriptionMetadata {
     final basePath = link.path.endsWith('/')
         ? link.path.substring(0, link.path.length - 1)
         : link.path;
-    return link.replace(path: '$basePath/info', query: null, fragment: null);
+    return link.replace(path: '$basePath/info', query: '', fragment: '');
   }
 
   static String profileName(Uri link, Map<String, dynamic> headers) {
