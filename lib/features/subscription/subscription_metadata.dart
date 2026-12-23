@@ -94,7 +94,8 @@ class SubscriptionMetadata {
     if (rawExpire is num) {
       expire = rawExpire.toInt();
     } else if (rawExpire is String && rawExpire.isNotEmpty) {
-      expire = DateTime.tryParse(rawExpire)?.millisecondsSinceEpoch ~/ 1000;
+      final parsedDate = DateTime.tryParse(rawExpire);
+      if (parsedDate != null) expire = parsedDate.millisecondsSinceEpoch ~/ 1000;
     }
 
     final userInfo = (used != null || total != null || expire != null)
