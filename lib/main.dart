@@ -258,9 +258,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _connect() async {
     if (_busy) return;
-    if (_snapshot == null) {
+    final requestedUrl = _urlController.text.trim();
+    if (_snapshot == null || _snapshot!.url != requestedUrl) {
       await _importSubscription();
-      if (_snapshot == null) return;
+      if (_snapshot == null || _snapshot!.url != requestedUrl) return;
     }
 
     setState(() { _busy = true; _message = 'درخواست اتصال به سرویس VPN ارسال شد...'; });
