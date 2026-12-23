@@ -152,7 +152,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     }
 
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      _restoreManualSelections(_groups);
+    }
     if (savedUrl.isNotEmpty) await _importSubscription(silent: true);
   }
 
