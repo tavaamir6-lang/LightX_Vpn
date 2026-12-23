@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="\${1:?Usage: brand-upstream.sh <path-to-V2rayNG-project>}"
+APP_DIR="${1:?Usage: brand-upstream.sh <path-to-V2rayNG-project>}"
 GRADLE_FILE="$APP_DIR/app/build.gradle.kts"
 STRINGS_DIR="$APP_DIR/app/src/main/res"
 
@@ -37,7 +37,7 @@ if version_count != 1:
 
 text, output_count = re.subn(
     r'"v2rayNG_\$\{versionName\}',
-    '"LightX_\${versionName}',
+    '"LightX_${versionName}',
     text,
     count=1,
 )
