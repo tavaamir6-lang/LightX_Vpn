@@ -509,14 +509,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             const SizedBox(height: 12),
             _statRow('سرورهای قابل استفاده', '${snapshot.nodeCount}'),
             _statRow('مصرف‌شده', _bytes(used)),
-            _statRow('حجم کل', total == null ? 'نامشخص' : _bytes(total)),
-            _statRow('باقی‌مانده', remaining == null ? 'نامشخص' : _bytes(remaining)),
+            _statRow('حجم کل', snapshot.isUnlimited ? 'نامحدود' : (total == null ? 'نامشخص' : _bytes(total))),
+            _statRow('باقی‌مانده', snapshot.isUnlimited ? 'نامحدود' : (remaining == null ? 'نامشخص' : _bytes(remaining))),
             _statRow('تاریخ انقضا', _expiryLabel(snapshot.expiresAt)),
+            _statRow('وضعیت اشتراک', snapshot.accountStatus ?? 'نامشخص'),
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
-                value: total == null || total <= 0 ? null : progress,
+                value: snapshot.isUnlimited || total == null || total <= 0 ? null : progress,
                 minHeight: 8,
                 backgroundColor: const Color(0xFF26364B),
               ),
