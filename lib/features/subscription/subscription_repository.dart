@@ -15,6 +15,7 @@ class SubscriptionSnapshot {
     required this.updatedAt,
     required this.userInfo,
     required this.skippedOutbounds,
+    this.accountStatus,
   });
 
   final String url;
@@ -23,6 +24,7 @@ class SubscriptionSnapshot {
   final DateTime updatedAt;
   final UserInfo? userInfo;
   final List<SkippedOutbound> skippedOutbounds;
+  final String? accountStatus;
 
   factory SubscriptionSnapshot.fromJson(Map<String, dynamic> json) {
     final rawInfo = json['userInfo'];
@@ -40,13 +42,17 @@ class SubscriptionSnapshot {
                 reason: item['reason']?.toString() ?? '',
               )).toList(growable: false)
           : const [],
+      accountStatus: json['accountStatus'] as String?,
     );
   }
 
   int get usedBytes => (userInfo?.upload ?? 0) + (userInfo?.download ?? 0);
+  bool get isUnlimited => userInfo?.total == 0;
+
   int? get remainingBytes {
     final total = userInfo?.total;
-    return total == null ? null : (total - usedBytes).clamp(0, total).toInt();
+    if (total == null || total == 0) return null;
+    return (total - usedBytes).clamp(0, total).toInt();
   }
 
   DateTime? get expiresAt {
@@ -75,6 +81,10 @@ class SubscriptionRepository {
   static const savedUrlKey = 'subscription_url';
   static const snapshotKey = 'subscription_snapshot';
 
+  /// PasarGuard's documented SFA rule returns native sing-box JSON.
+  /// Avoid a generic UA containing "v2ray", which may select Xray JSON instead.
+  static const lightXUserAgent = 'SFA/1.0';
+
   Future<SubscriptionSnapshot> importSubscription(Uri link) async {
     if (!link.hasAuthority || (link.scheme != 'https' && link.scheme != 'http')) {
       throw const SubscriptionDownloadException('لینک باید با http یا https شروع شود.');
@@ -82,11 +92,16 @@ class SubscriptionRepository {
 
     late final ApiResult<dynamic> response;
     try {
-      final userAgent = await SubscribeUserAgent.getDefaultUserAgent();
-      response = await NetworkService().fetchSubscription(link, userAgent: userAgent);
+      response = await NetworkService().fetchSubscription(
+        link,
+        userAgent: lightXUserAgent,
+      );
     } catch (error) {
       throw SubscriptionDownloadException('دریافت اشتراک ناموفق بود: $error');
     }
+
+    final headers = <String, dynamic>{...response.headers};
+    headers.addAll(SubscriptionMetadata.parseBodyMetadata(response.data));
 
     late final ({SingBox singBox, List<SkippedOutbound> skipped}) parsed;
     try {
@@ -102,8 +117,40 @@ class SubscriptionRepository {
       throw const SubscriptionParseException('در اشتراک هیچ سرور قابل استفاده‌ای پیدا نشد.');
     }
 
-    final name = SubscriptionMetadata.profileName(link, response.headers);
-    final userInfo = SubscriptionMetadata.parseUserInfo(response.headers);
+    var userInfo = SubscriptionMetadata.parseUserInfo(headers);
+    String? accountStatus;
+
+    // PasarGuard exposes a documented /info endpoint. Use it only for its
+    // /sub/{token} URL shape and only when the standard usage header is absent
+    // or incomplete; failure here must not invalidate an otherwise good config.
+    final needsInfo = userInfo == null ||
+        userInfo.total == null ||
+        userInfo.expire == null;
+    if (needsInfo && SubscriptionMetadata.isPasarGuardSubscription(link)) {
+      try {
+        final infoResponse = await NetworkService().fetchSubscription(
+          SubscriptionMetadata.infoUri(link),
+          userAgent: lightXUserAgent,
+        );
+        final info = SubscriptionMetadata.parsePasarGuardInfo(infoResponse.data);
+        accountStatus = info?.status;
+        final fallback = info?.userInfo;
+        if (fallback != null) {
+          userInfo = UserInfo(
+            upload: userInfo?.upload ?? fallback.upload,
+            download: userInfo?.download ?? fallback.download,
+            total: userInfo?.total ?? fallback.total,
+            expire: userInfo?.expire ?? fallback.expire,
+          );
+        }
+      } catch (error) {
+        // The /info route is optional across panel versions and custom domains.
+        // Keep the valid subscription and any standard headers already parsed.
+        debugPrint('Optional PasarGuard info lookup failed: $error');
+      }
+    }
+
+    final name = SubscriptionMetadata.profileName(link, headers);
     final directory = await CoreStorage.instance.getStorageDirectory();
     final configFile = File(p.join(directory.path, 'using_config.json'));
     final temporaryFile = File(p.join(directory.path, 'using_config.json.tmp'));
@@ -130,6 +177,7 @@ class SubscriptionRepository {
       updatedAt: DateTime.now(),
       userInfo: userInfo,
       skippedOutbounds: List.unmodifiable(parsed.skipped),
+      accountStatus: accountStatus,
     );
 
     final prefs = await SharedPreferences.getInstance();
@@ -140,6 +188,7 @@ class SubscriptionRepository {
       'nodeCount': snapshot.nodeCount,
       'updatedAt': snapshot.updatedAt.toIso8601String(),
       'userInfo': snapshot.userInfo?.toJson(),
+      'accountStatus': snapshot.accountStatus,
       'skippedOutbounds': snapshot.skippedOutbounds
           .map((item) => {'tag': item.tag, 'type': item.type, 'reason': item.reason})
           .toList(),
