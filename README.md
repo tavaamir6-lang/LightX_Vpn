@@ -1,24 +1,22 @@
 # LightX VPN
 
-Android VPN client built with Flutter and sing-box.
+Android VPN client with a Persian-first interface and the sing-box engine.
 
-## Initial foundation
+## Subscription pipeline
 
-- Persian-first interface with a dark blue / black visual theme.
-- Remote subscription import.
-- Subscription URL saved locally.
-- Silent refresh on app resume and every 15 minutes.
-- VPN start/stop controls.
-- Live upload and download counters from sing-box.
+- Downloads remote HTTP/HTTPS subscriptions.
+- Parses supported sing-box JSON, Clash YAML and Base64-encoded share-link lists.
+- Validates the parsed configuration and records skipped unsupported outbounds with reasons.
+- Reads standard `subscription-userinfo`, `profile-title` and `content-disposition` response headers.
+- Writes the active sing-box configuration atomically to the app's private storage.
+- Keeps the subscription URL and usage metadata locally for refresh and display.
 
-## Build
+Xray JSON export conversion and provider-specific PasarGuard endpoints are not claimed as supported yet; they will be implemented and tested separately.
 
-GitHub Actions generates the Android platform project, resolves Flutter packages, runs static analysis and tests, then builds a release APK.
+## Build and verification
 
-## Compatibility
+GitHub Actions generates the Android project, resolves packages, runs static analysis and unit tests, then builds a release APK.
 
-Subscription formats and protocols depend on the sing-box core and the selected subscription output. Unsupported or invalid content must be reported clearly.
+## Licensing
 
-## License notice
-
-The current sing-box Flutter integration dependency is distributed under GPL-3.0. Review its license and the project's distribution obligations before publishing binaries.
+The current `flutter_sing_box` integration and sing-box core are GPL-3.0 family components. Before distributing LightX binaries, review and satisfy the corresponding source-code, license-notice and upstream naming requirements. This repository is public; do not treat the current build as a proprietary closed-source distribution.
