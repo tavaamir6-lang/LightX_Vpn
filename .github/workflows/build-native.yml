@@ -1,0 +1,81 @@
+name: Build LightX Native Android
+
+on:
+  push:
+    branches:
+      - native-rebuild
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: '30.0.16248370'
+      UPSTREAM_REPOSITORY: 'https://github.com/2dust/v2rayNG.git'
+      UPSTREAM_COMMIT: '8633817184b866300884336bdbcd065d1135ccd4'
+
+    steps:
+      - name: Checkout LightX build scripts
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned v2rayNG source and submodules
+        run: |
+          git clone --filter=blob:none "$UPSTREAM_REPOSITORY" upstream
+          git -C upstream checkout "$UPSTREAM_COMMIT"
+          git -C upstream submodule update --init --recursive
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+
+      - name: Apply LightX branding
+        run: bash scripts/brand-upstream.sh "$GITHUB_WORKSPACE/upstream/V2rayNG"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+
+      - name: Install Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=0 --install "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build native TUN helper
+        working-directory: upstream
+        run: bash compile-hevtun.sh
+
+      - name: Stage native TUN helper
+        run: cp -R upstream/libs upstream/V2rayNG/app/
+
+      - name: Resolve matching Xray Android library release
+        id: xray
+        working-directory: upstream/AndroidLibXrayLite
+        run: |
+          TAG="$(git describe --tags --exact-match)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          URL="$(curl -fsSL "https://api.github.com/repos/2dust/AndroidLibXrayLite/releases/tags/$TAG" | jq -r '.assets[] | select(.name == "libv2ray.aar") | .browser_download_url' | head -n 1)"
+          test -n "$URL"
+          mkdir -p ../V2rayNG/app/libs
+          curl -fL "$URL" -o ../V2rayNG/app/libs/libv2ray.aar
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build LightX APK
+        working-directory: upstream/V2rayNG
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew --no-daemon assemblePlaystoreRelease -PNDK_VERSION="$NDK_VERSION"
+
+      - name: Upload LightX APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightX-Native-APK
+          path: upstream/V2rayNG/app/build/outputs/apk/playstore/release/LightX_*.apk
+          if-no-files-found: error
+          retention-days: 14
